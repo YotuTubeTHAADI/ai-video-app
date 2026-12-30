@@ -73,7 +73,12 @@ const MIME = {
 const PUBLIC_FILES = new Set(["index.html", "styles.css", "app.js", "README.md", "LICENSE"]);
 
 function serveStatic(req, res) {
-  const urlPath = decodeURIComponent(new URL(req.url, "http://localhost").pathname);
+  let urlPath;
+  try {
+    urlPath = decodeURIComponent(new URL(req.url, "http://localhost").pathname);
+  } catch {
+    return sendJson(res, 400, { error: "bad url" });
+  }
   const name = urlPath === "/" ? "index.html" : urlPath.replace(/^\/+/, "");
   if (!PUBLIC_FILES.has(name)) return sendJson(res, 404, { error: "not found" });
   fs.readFile(path.join(__dirname, name), (err, data) => {
@@ -115,7 +120,22 @@ function readJsonBody(req) {
   });
 }
 
+/* Block other websites from submitting jobs through the user's browser. */
+function isSameOrigin(req) {
+  const origin = req.headers.origin;
+  if (!origin) return true; // curl and other non-browser clients
+  try {
+    return new URL(origin).host === req.headers.host;
+  } catch {
+    return false;
+  }
+}
+
 async function handleGenerate(req, res) {
+  if (!isSameOrigin(req)) return sendJson(res, 403, { error: "cross-origin request refused" });
+  if (!String(req.headers["content-type"] || "").startsWith("application/json")) {
+    return sendJson(res, 415, { error: "Content-Type must be application/json" });
+  }
   let job;
   try {
     job = await readJsonBody(req);

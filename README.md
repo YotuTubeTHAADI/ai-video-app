@@ -66,7 +66,8 @@ when wiring the real engines; the prototype itself runs on older Node too).
 1. Install [ComfyUI](https://github.com/comfyanonymous/ComfyUI) and confirm it
    opens at <http://127.0.0.1:8188>.
 2. Download a first video model. Rough VRAM guide:
-   - **LTX-Video** — fast and light, workable on ~8–12 GB VRAM. Best first model.
+   - **Wan 2.2 5B** — best first model; fits about 8 GB VRAM with ComfyUI offloading (slow).
+   - **LTX** — fast, but recent versions need a large GPU.
    - **Wan 2.2** — best open quality; ~16–24 GB VRAM ideal, quantized builds run on less (slower).
    - **HunyuanVideo** — strong motion, heavy; ~24 GB+ VRAM territory.
    - **CogVideoX** — smaller models, good for learning the pipeline.
@@ -122,7 +123,7 @@ when wiring the real engines; the prototype itself runs on older Node too).
 
 - [ ] Check hardware (GPU model, VRAM, RAM) and pick a realistic first local model
 - [ ] Install ComfyUI; confirm it serves at `http://127.0.0.1:8188`
-- [ ] Download a first model (LTX-Video or quantized Wan 2.2); generate one clip by hand
+- [ ] Download a first model (Wan 2.2 5B); generate one clip by hand
 - [ ] Export the working ComfyUI workflow in API format
 - [ ] Connect the app to ComfyUI (`TODO(local engine)` in `server.js`)
 - [ ] Add a cloud fallback (Replicate token in `.env`, `TODO(cloud engine)`)

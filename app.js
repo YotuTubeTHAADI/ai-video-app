@@ -16,7 +16,7 @@
 const MODELS = {
   local: [
     { id: "wan-2.2", label: "Wan 2.2 (ComfyUI)", note: "Best open quality. ~16–24 GB VRAM ideal; quantized builds run on less, slower." },
-    { id: "ltx-video", label: "LTX-Video (ComfyUI)", note: "Fast and light. Workable on ~8–12 GB VRAM — good first local model." },
+    { id: "ltx-video", label: "LTX (ComfyUI)", note: "Fast, but recent versions need a large GPU. Check the VRAM requirement first." },
     { id: "hunyuan-video", label: "HunyuanVideo (ComfyUI)", note: "Strong motion, heavy model. ~24 GB+ VRAM territory." },
     { id: "cogvideox", label: "CogVideoX (ComfyUI)", note: "Smaller models, great for learning the pipeline end to end." },
   ],
@@ -41,7 +41,7 @@ const NEGATIVE_PROMPT =
 const ROADMAP = [
   ["Check your hardware", "Note your GPU model, VRAM and RAM — that decides which local model is realistic."],
   ["Install ComfyUI", "Clone ComfyUI, install dependencies, confirm it opens at http://127.0.0.1:8188."],
-  ["Download a first model", "Start with LTX-Video (light) or a quantized Wan 2.2 build; generate one clip by hand in ComfyUI."],
+  ["Download a first model", "Start with Wan 2.2 5B; generate one clip by hand in ComfyUI."],
   ["Save a working workflow", "Export the ComfyUI workflow JSON that produced a good clip — the app will reuse it."],
   ["Connect the app to ComfyUI", "Replace the simulated render with a POST to ComfyUI's /prompt endpoint (see server.js TODO)."],
   ["Add a cloud fallback", "Create a Replicate account, put the token in .env, wire POST /api/generate to it."],
@@ -113,8 +113,10 @@ function loadJSON(key, fallback) {
 function saveJSON(key, value) {
   try {
     localStorage.setItem(key, JSON.stringify(value));
+    return true;
   } catch {
     /* storage full / unavailable — prototype keeps working in-memory */
+    return false;
   }
 }
 
@@ -184,7 +186,10 @@ function buildJob() {
     engine,
     model: els.model.value,
     prompt,
-    enhancedPrompt: enhancePrompt(prompt, els.style.value, els.camera.value),
+    /* If "Use this" already put an enhanced prompt in the box, don't enhance it again. */
+    enhancedPrompt: /\d+-second clip\.$/.test(prompt)
+      ? prompt.replace(/\d+-second clip\.$/, `${els.duration.value}-second clip.`)
+      : enhancePrompt(prompt, els.style.value, els.camera.value),
     negativePrompt: NEGATIVE_PROMPT,
     aspectRatio: els.aspect.value,
     resolution: resolutionFor(els.aspect.value),
@@ -456,7 +461,9 @@ async function generate() {
   job.favorite = false;
 
   gallery.unshift(job);
-  saveJSON(LS.gallery, gallery);
+  if (!saveJSON(LS.gallery, gallery)) {
+    els.jobMeta.textContent = "Could not save the gallery: delete some items. This job will be lost on reload.";
+  }
   renderGallery();
   showPayload(job);
   startPreview(job);

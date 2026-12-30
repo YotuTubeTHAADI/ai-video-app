@@ -1,0 +1,22 @@
+# dependencies
+node_modules/
+
+# secrets — never commit real keys (copy .env.example to .env instead)
+.env
+.env.*
+!.env.example
+
+# generated videos / posters from real engine runs
+outputs/
+*.mp4
+*.webm
+*.mov
+
+# logs & OS noise
+*.log
+.DS_Store
+Thumbs.db
+
+# editor noise
+.vscode/
+.idea/

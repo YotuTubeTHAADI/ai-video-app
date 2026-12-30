@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Video Studio — local + cloud prototype</title>
+  <meta name="description" content="A starter AI video generation app with switchable local (ComfyUI) and cloud API engines." />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">▶</span>
+      <div>
+        <h1>AI Video Studio</h1>
+        <p>One app, two engines: local ComfyUI or cloud API</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <span id="server-status" class="pill pill-muted" title="Backend status">backend: checking…</span>
+      <span class="pill pill-warn" title="Generation is simulated until an engine is connected">prototype · simulated render</span>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- ============ Composer ============ -->
+    <section class="panel composer" aria-labelledby="composer-heading">
+      <h2 id="composer-heading">Create</h2>
+
+      <label class="field-label" for="prompt">Video idea</label>
+      <textarea id="prompt" rows="3" placeholder="A silver sports car drifting through a neon-lit Tokyo street at night, rain reflections…"></textarea>
+      <div class="row row-between">
+        <div class="chip-row" id="prompt-ideas" aria-label="Example prompts"></div>
+        <button id="enhance-btn" class="btn btn-ghost" type="button">✨ Enhance prompt</button>
+      </div>
+      <div id="enhanced-box" class="enhanced hidden">
+        <div class="row row-between">
+          <strong>Enhanced prompt</strong>
+          <button id="use-enhanced-btn" class="btn btn-ghost btn-small" type="button">Use this</button>
+        </div>
+        <p id="enhanced-text"></p>
+        <p class="muted small"><strong>Negative:</strong> <span id="negative-text"></span></p>
+      </div>
+
+      <fieldset class="engine-switch">
+        <legend>Engine</legend>
+        <label>
+          <input type="radio" name="engine" value="local" checked />
+          <span><strong>Local</strong><small>ComfyUI on your PC · free per clip</small></span>
+        </label>
+        <label>
+          <input type="radio" name="engine" value="cloud" />
+          <span><strong>Cloud</strong><small>API provider · pay per clip</small></span>
+        </label>
+      </fieldset>
+
+      <div class="grid-2">
+        <div>
+          <label class="field-label" for="model">Model</label>
+          <select id="model"></select>
+          <p id="model-note" class="muted small"></p>
+        </div>
+        <div>
+          <label class="field-label" for="aspect">Aspect ratio</label>
+          <select id="aspect">
+            <option value="16:9" selected>16:9 — widescreen</option>
+            <option value="9:16">9:16 — reels / shorts</option>
+            <option value="1:1">1:1 — square</option>
+            <option value="4:3">4:3 — classic</option>
+          </select>
+        </div>
+        <div>
+          <label class="field-label" for="duration">Duration</label>
+          <select id="duration">
+            <option value="3">3 seconds</option>
+            <option value="5" selected>5 seconds</option>
+            <option value="8">8 seconds</option>
+            <option value="10">10 seconds</option>
+          </select>
+        </div>
+        <div>
+          <label class="field-label" for="camera">Camera motion</label>
+          <select id="camera">
+            <option value="static">Static</option>
+            <option value="push-in" selected>Slow push-in</option>
+            <option value="pan-left">Pan left</option>
+            <option value="pan-right">Pan right</option>
+            <option value="orbit">Orbit</option>
+            <option value="handheld">Handheld</option>
+          </select>
+        </div>
+        <div>
+          <label class="field-label" for="style">Style</label>
+          <select id="style">
+            <option value="cinematic" selected>Cinematic</option>
+            <option value="photoreal">Photoreal</option>
+            <option value="anime">Anime</option>
+            <option value="3d-render">3D render</option>
+            <option value="retro-film">Retro film</option>
+          </select>
+        </div>
+        <div>
+          <label class="field-label" for="seed">Seed <span class="muted">(blank = random)</span></label>
+          <input id="seed" type="number" min="0" step="1" placeholder="random" />
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div>
+          <label class="field-label" for="steps">Steps <output id="steps-out">30</output></label>
+          <input id="steps" type="range" min="10" max="60" value="30" />
+        </div>
+        <div>
+          <label class="field-label" for="cfg">CFG <output id="cfg-out">6.0</output></label>
+          <input id="cfg" type="range" min="1" max="15" step="0.5" value="6" />
+        </div>
+      </div>
+
+      <div id="local-settings" class="engine-settings">
+        <label class="field-label" for="comfy-url">ComfyUI endpoint</label>
+        <input id="comfy-url" type="url" value="http://127.0.0.1:8188" spellcheck="false" />
+        <p class="muted small">Where ComfyUI listens on your PC. Saved in your browser.</p>
+      </div>
+      <div id="cloud-settings" class="engine-settings hidden">
+        <p class="muted small">
+          Cloud keys never go in the browser. Put them in a <code>.env</code> file next to
+          <code>server.js</code> (see <code>.env.example</code>) and the backend uses them.
+        </p>
+      </div>
+
+      <button id="generate-btn" class="btn btn-primary btn-big" type="button">Generate video</button>
+      <p class="muted small center">Simulated render for now — the job payload below is exactly what the real engine will receive.</p>
+    </section>
+
+    <!-- ============ Preview + payload ============ -->
+    <section class="panel stage" aria-labelledby="stage-heading">
+      <div class="row row-between">
+        <h2 id="stage-heading">Preview</h2>
+        <span id="job-meta" class="muted small">No job yet</span>
+      </div>
+
+      <div id="stage-frame" class="stage-frame ratio-16-9">
+        <canvas id="preview-canvas" width="960" height="540"></canvas>
+        <div id="stage-empty" class="stage-empty">
+          <p>Your preview will appear here.</p>
+          <p class="muted small">Describe a scene and hit Generate.</p>
+        </div>
+        <div id="stage-progress" class="stage-progress hidden">
+          <div class="progress-track"><div id="progress-bar" class="progress-bar"></div></div>
+          <p id="progress-label">Queued…</p>
+        </div>
+      </div>
+
+      <div class="transport">
+        <button id="play-btn" class="btn btn-ghost" type="button" disabled>⏸ Pause</button>
+        <span id="timecode" class="timecode">00:00.0 / 00:05.0</span>
+        <span class="spacer"></span>
+        <button id="download-poster-btn" class="btn btn-ghost" type="button" disabled>Download poster</button>
+      </div>
+
+      <div class="row row-between payload-head">
+        <h3>Job payload</h3>
+        <button id="copy-payload-btn" class="btn btn-ghost btn-small" type="button" disabled>Copy JSON</button>
+      </div>
+      <pre id="payload-view" class="payload-view">// Generate a job to see the exact payload
+// that will be sent to ComfyUI or the cloud API.</pre>
+    </section>
+
+    <!-- ============ Gallery ============ -->
+    <section class="panel gallery" aria-labelledby="gallery-heading">
+      <div class="row row-between">
+        <h2 id="gallery-heading">Gallery</h2>
+        <div class="row">
+          <label class="check-label"><input id="favorites-only" type="checkbox" /> ★ Favorites only</label>
+          <button id="clear-gallery-btn" class="btn btn-ghost btn-small" type="button">Clear</button>
+        </div>
+      </div>
+      <div id="gallery-grid" class="gallery-grid">
+        <p class="muted" id="gallery-empty">Nothing here yet — your generated jobs are saved in this browser.</p>
+      </div>
+    </section>
+
+    <!-- ============ Engine guide + roadmap ============ -->
+    <section class="panel guide" aria-labelledby="guide-heading">
+      <h2 id="guide-heading">Engine guide</h2>
+      <div class="guide-grid">
+        <article>
+          <h3>🖥️ Local — ComfyUI</h3>
+          <ul>
+            <li><strong>Wan 2.2</strong> — best open quality; wants ~16–24 GB VRAM (quantized builds run on less, slower).</li>
+            <li><strong>LTX-Video</strong> — fast and light; workable on ~8–12 GB VRAM.</li>
+            <li><strong>HunyuanVideo</strong> — strong motion; heavy, ~24 GB+ VRAM territory.</li>
+            <li><strong>CogVideoX</strong> — smaller models, good for learning the pipeline.</li>
+          </ul>
+          <p class="muted small">Free per clip, private, works offline. Speed and quality depend entirely on your GPU.</p>
+        </article>
+        <article>
+          <h3>☁️ Cloud — APIs</h3>
+          <ul>
+            <li><strong>Replicate</strong> — many models behind one API; easiest place to start.</li>
+            <li><strong>Runway</strong> — polished quality and camera controls.</li>
+            <li><strong>Luma</strong> — strong realism, image-to-video.</li>
+            <li><strong>Pika</strong> — fun effects, social-first clips.</li>
+          </ul>
+          <p class="muted small">No GPU needed and shareable with anyone, but you pay per generation — roughly ₹20–100+ per short clip depending on model and length. Check current pricing before wiring a key in.</p>
+        </article>
+      </div>
+
+      <h3 class="roadmap-heading">Build roadmap <span id="roadmap-count" class="muted small"></span></h3>
+      <ol id="roadmap" class="roadmap"></ol>
+    </section>
+  </main>
+
+  <footer class="footer muted small">
+    AI Video Studio prototype · generation is simulated until you connect ComfyUI or a cloud API key · see README.md
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

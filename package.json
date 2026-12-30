@@ -1,0 +1,15 @@
+{
+  "name": "ai-video-studio",
+  "version": "0.1.0",
+  "description": "AI video generation app prototype with switchable local (ComfyUI) and cloud API engines.",
+  "private": true,
+  "license": "MIT",
+  "author": "thaadi (happyvibe)",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "check": "node --check server.js && node --check app.js"
+  }
+}
